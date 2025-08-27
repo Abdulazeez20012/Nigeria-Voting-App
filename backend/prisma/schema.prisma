@@ -1,0 +1,142 @@
+// This is your Prisma schema file,
+// learn more about it in the docs: https://pris.ly/d/prisma-schema
+
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+model User {
+  id              String   @id @default(cuid())
+  nin             String   @unique
+  voterId         String   @unique
+  firstName       String
+  lastName        String
+  email          String   @unique
+  phone          String
+  dateOfBirth    DateTime
+  state          String
+  lga            String
+  ward           String
+  pollingUnit    String
+  isVerified     Boolean  @default(false)
+  isRegistered   Boolean  @default(false)
+  biometricData  String?  // Encrypted biometric template
+  pinHash        String?
+  twoFactorSecret String?
+  createdAt      DateTime @default(now())
+  updatedAt      DateTime @updatedAt
+
+  votes          Vote[]
+  auditLogs      AuditLog[]
+  sessions       Session[]
+
+  @@map("users")
+}
+
+model Election {
+  id          String   @id @default(cuid())
+  title       String
+  description String
+  startDate   DateTime
+  endDate     DateTime
+  isActive    Boolean  @default(false)
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+
+  positions   Position[]
+  votes       Vote[]
+
+  @@map("elections")
+}
+
+model Position {
+  id          String   @id @default(cuid())
+  title       String
+  description String
+  electionId  String
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+
+  election    Election @relation(fields: [electionId], references: [id], onDelete: Cascade)
+  candidates  Candidate[]
+  votes       Vote[]
+
+  @@map("positions")
+}
+
+model Candidate {
+  id          String   @id @default(cuid())
+  name        String
+  party       String
+  photoUrl    String?
+  positionId  String
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+
+  position    Position @relation(fields: [positionId], references: [id], onDelete: Cascade)
+  votes       Vote[]
+
+  @@map("candidates")
+}
+
+model Vote {
+  id          String   @id @default(cuid())
+  userId      String
+  electionId  String
+  positionId  String
+  candidateId String
+  voteHash    String   @unique // Blockchain hash
+  timestamp   DateTime @default(now())
+  isVerified  Boolean  @default(false)
+  blockchainTx String? // Blockchain transaction ID
+
+  user        User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  election    Election @relation(fields: [electionId], references: [id], onDelete: Cascade)
+  position    Position @relation(fields: [positionId], references: [id], onDelete: Cascade)
+  candidate   Candidate @relation(fields: [candidateId], references: [id], onDelete: Cascade)
+
+  @@map("votes")
+}
+
+model Session {
+  id          String   @id @default(cuid())
+  userId      String
+  token       String   @unique
+  ipAddress   String
+  userAgent   String
+  expiresAt   DateTime
+  createdAt   DateTime @default(now())
+
+  user        User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@map("sessions")
+}
+
+model AuditLog {
+  id          String   @id @default(cuid())
+  userId      String?
+  action      String
+  resource    String
+  details     Json
+  ipAddress   String
+  timestamp   DateTime @default(now())
+
+  user        User?    @relation(fields: [userId], references: [id], onDelete: SetNull)
+
+  @@map("audit_logs")
+}
+
+model Blockchain {
+  id          String   @id @default(cuid())
+  voteHash    String   @unique
+  transaction String
+  blockNumber Int
+  timestamp   DateTime @default(now())
+
+  @@map("blockchain")
+}
